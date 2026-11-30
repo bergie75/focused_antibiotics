@@ -12,7 +12,7 @@ rng = np.random.default_rng()
 antibiotic_modes = ["constant", "exponential", "linear", "zero_out"]
 
 par_names = ["col_to_inf_risk", "norm_col_prob", "risk_factors", "dem_prob", "house_lmbda",
-            "house_trans", "food_acq", "animal_acq", "travel_antibiotic_odds", "per_travel", "trips_lmbda",
+            "house_trans", "food_acq", "animal_acq", "antibiotics_during_trip", "travel_antibiotic_odds", "per_travel", "trips_lmbda",
             "per_hosp", "hosp_lmbda", "pr_pu_risk", "pr_pu_prob", "infection_probs",
             "start_anti_fracs", "start_col_dist", "num_years"]
 
@@ -48,12 +48,11 @@ def poiss_mgf_simplify(s,lmbda):
 def matrix_t(y,antibiotic_probs, pars, print_mat=False):
     # load values from the config file
     # we will assume this is handed in as a vector and let something else do the config unpacking
-    _, norm_col_prob, risk_factors, dem_prob, house_lmbda, house_trans, food_acq, animal_acq, travel_antibiotic_odds, per_travel, trips_lmbda, per_hosp, hosp_lmbda, pr_pu_risk, pr_pu_prob = pars
+    _, norm_col_prob, risk_factors, dem_prob, house_lmbda, house_trans, food_acq, animal_acq, antibiotics_during_trip, travel_antibiotic_odds, per_travel, trips_lmbda, per_hosp, hosp_lmbda, pr_pu_risk, pr_pu_prob = pars
 
     # calculated values to be used in the transition matrix
     antibiotic_prob = 1-np.prod(1-norm_col_prob*np.array(antibiotic_probs)*np.array(risk_factors))
-    anti_impact = 1-np.prod(1-np.array(antibiotic_probs))
-    travel_anti_or = (1-anti_impact) + anti_impact*travel_antibiotic_odds
+    travel_anti_or = (1-antibiotics_during_trip) + antibiotics_during_trip*travel_antibiotic_odds
     mod_per_travel = np.array([travel_anti_or*p/((1-p)+travel_anti_or*p) for p in per_travel])
     travel_prob = 1-np.prod(np.array([poiss_mgf(np.log(1-mod_per_travel[i]), trips_lmbda[i]) for i in range(0, len(mod_per_travel))]))
     house_acq = house_trans*(1-poiss_mgf(np.log(y[0]), house_lmbda))
@@ -69,10 +68,9 @@ def matrix_t(y,antibiotic_probs, pars, print_mat=False):
     return A_t
 
 def par_equilibrium(y0, antibiotic_probs, pars):
-    _, norm_col_prob, risk_factors, dem_prob, house_lmbda, house_trans, food_acq, animal_acq, travel_antibiotic_odds, per_travel, trips_lmbda, per_hosp, hosp_lmbda, pr_pu_risk, pr_pu_prob = pars
+    _, norm_col_prob, risk_factors, dem_prob, house_lmbda, house_trans, food_acq, animal_acq, antibiotics_during_trip, travel_antibiotic_odds, per_travel, trips_lmbda, per_hosp, hosp_lmbda, pr_pu_risk, pr_pu_prob = pars
     antibiotic_prob = 1-np.prod(1-norm_col_prob*np.array(antibiotic_probs)*np.array(risk_factors))
-    anti_impact = 1-np.prod(1-np.array(antibiotic_probs))
-    travel_anti_or = (1-anti_impact) + anti_impact*travel_antibiotic_odds
+    travel_anti_or = (1-antibiotics_during_trip) + antibiotics_during_trip*travel_antibiotic_odds
     mod_per_travel = np.array([travel_anti_or*p/((1-p)+travel_anti_or*p) for p in per_travel])
     travel_prob = 1-np.prod(np.array([poiss_mgf(np.log(1-mod_per_travel[i]), trips_lmbda[i]) for i in range(0, len(mod_per_travel))]))
     proton_pump_factor = (1-pr_pu_prob) + pr_pu_prob*pr_pu_risk
@@ -378,15 +376,15 @@ if __name__ == "__main__":
     print(f"Estimated equilibrium: [{prop_eq[0]},{1-prop_eq[0]}]")
     #y,_ = run_simulation(pars,sub_folder="default", save_results=False, plot_results=False, mode="zero_out")
     #y,_ = run_simulation(pars,sub_folder="default", save_results=False, plot_results=False, mode="exponential", dec_value=0.85)
-    # x,_ = run_simulation(pars,sub_folder="default", save_results=False, plot_results=False, mode="constant")
-    # y,_ = run_simulation(pars,sub_folder="default", save_results=False, plot_results=False, mode="linear", dec_value=0.01, floor_frac=0.2)
-    # compare_two(x,y)
+    x,_ = run_simulation(pars,sub_folder="default", save_results=False, plot_results=False, mode="constant")
+    y,_ = run_simulation(pars,sub_folder="default", save_results=False, plot_results=False, mode="linear", dec_value=0.01, floor_frac=0.2)
+    compare_two(x,y)
 
-    sens_par_file = os.path.join(os.getcwd(),"focused_antibiotics","parameters","2_state_sensitivity.yaml")
-    with open(sens_par_file, "r", encoding="utf-8") as f:
-        cfg = yaml.safe_load(f)
+    # sens_par_file = os.path.join(os.getcwd(),"focused_antibiotics","parameters","2_state_sensitivity.yaml")
+    # with open(sens_par_file, "r", encoding="utf-8") as f:
+    #     cfg = yaml.safe_load(f)
     
-    immutable_pars = [cfg[x] for x in par_names]
-    run_sens_test(immutable_pars, num_samples=1000, mode="linear", dec_value=0.005, floor_frac=0.5, show_col=True)
+    # immutable_pars = [cfg[x] for x in par_names]
+    # run_sens_test(immutable_pars, num_samples=1000, mode="linear", dec_value=0.005, floor_frac=0.5, show_col=True)
     # sample_outs = sens_mag_test(cfg, mode="linear", dec_value=0.01, floor_frac=0.2)
     # plot_sens_mag(sample_outs, mode="final")
