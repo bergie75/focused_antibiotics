@@ -13,7 +13,7 @@ antibiotic_modes = ["constant", "exponential", "linear", "zero_out"]
 
 par_names = ["col_to_inf_risk", "norm_col_prob", "risk_factors", "dem_prob", "house_lmbda",
             "house_trans", "food_acq", "animal_acq", "antibiotics_during_trip", "travel_antibiotic_odds", "per_travel", "trips_lmbda",
-            "per_hosp", "hosp_lmbda", "pr_pu_risk", "pr_pu_prob", "infection_probs",
+            "per_hosp", "hosp_lmbda", "pr_pu_prob", "pr_pu_col_prob", "infection_probs",
             "start_anti_fracs", "start_col_dist", "num_years"]
 
 full_names = {"col_to_inf_risk": "Risk ratio of developing infection while colonized and on antibiotics",
@@ -48,7 +48,7 @@ def poiss_mgf_simplify(s,lmbda):
 def matrix_t(y,antibiotic_probs, pars, print_mat=False):
     # load values from the config file
     # we will assume this is handed in as a vector and let something else do the config unpacking
-    _, norm_col_prob, risk_factors, dem_prob, house_lmbda, house_trans, food_acq, animal_acq, antibiotics_during_trip, travel_antibiotic_odds, per_travel, trips_lmbda, per_hosp, hosp_lmbda, pr_pu_risk, pr_pu_prob = pars
+    _, norm_col_prob, risk_factors, dem_prob, house_lmbda, house_trans, food_acq, animal_acq, antibiotics_during_trip, travel_antibiotic_odds, per_travel, trips_lmbda, per_hosp, hosp_lmbda, pr_pu_prob, pr_pu_col_prob = pars
 
     # calculated values to be used in the transition matrix
     antibiotic_prob = 1-np.prod(1-norm_col_prob*np.array(antibiotic_probs)*np.array(risk_factors))
@@ -56,8 +56,9 @@ def matrix_t(y,antibiotic_probs, pars, print_mat=False):
     mod_per_travel = np.array([travel_anti_or*p/((1-p)+travel_anti_or*p) for p in per_travel])
     travel_prob = 1-np.prod(np.array([poiss_mgf(np.log(1-mod_per_travel[i]), trips_lmbda[i]) for i in range(0, len(mod_per_travel))]))
     house_acq = house_trans*(1-poiss_mgf(np.log(y[0]), house_lmbda))
-    proton_pump_factor = (1-pr_pu_prob) + pr_pu_prob*pr_pu_risk
-    stay_ND = ((1-antibiotic_prob)*(1-house_acq)*(1-animal_acq)*(1-food_acq)*(1-travel_prob)*poiss_mgf(np.log((1-per_hosp)),hosp_lmbda))/proton_pump_factor
+    #proton_pump_factor = (1-pr_pu_prob) + pr_pu_prob*pr_pu_risk
+    proton_pump = pr_pu_col_prob*pr_pu_prob
+    stay_ND = ((1-antibiotic_prob)*(1-house_acq)*(1-animal_acq)*(1-food_acq)*(1-travel_prob)*(1-proton_pump)*poiss_mgf(np.log((1-per_hosp)),hosp_lmbda))
 
     A_t = np.array([
         [stay_ND,dem_prob],
@@ -68,13 +69,14 @@ def matrix_t(y,antibiotic_probs, pars, print_mat=False):
     return A_t
 
 def par_equilibrium(y0, antibiotic_probs, pars):
-    _, norm_col_prob, risk_factors, dem_prob, house_lmbda, house_trans, food_acq, animal_acq, antibiotics_during_trip, travel_antibiotic_odds, per_travel, trips_lmbda, per_hosp, hosp_lmbda, pr_pu_risk, pr_pu_prob = pars
+    _, norm_col_prob, risk_factors, dem_prob, house_lmbda, house_trans, food_acq, animal_acq, antibiotics_during_trip, travel_antibiotic_odds, per_travel, trips_lmbda, per_hosp, hosp_lmbda, pr_pu_prob, pr_pu_col_prob = pars
     antibiotic_prob = 1-np.prod(1-norm_col_prob*np.array(antibiotic_probs)*np.array(risk_factors))
     travel_anti_or = (1-antibiotics_during_trip) + antibiotics_during_trip*travel_antibiotic_odds
     mod_per_travel = np.array([travel_anti_or*p/((1-p)+travel_anti_or*p) for p in per_travel])
     travel_prob = 1-np.prod(np.array([poiss_mgf(np.log(1-mod_per_travel[i]), trips_lmbda[i]) for i in range(0, len(mod_per_travel))]))
-    proton_pump_factor = (1-pr_pu_prob) + pr_pu_prob*pr_pu_risk
-    nd_pref = ((1-antibiotic_prob)*(1-animal_acq)*(1-food_acq)*(1-travel_prob)*poiss_mgf(np.log((1-per_hosp)),hosp_lmbda))/proton_pump_factor
+    #proton_pump_factor = (1-pr_pu_prob) + pr_pu_prob*pr_pu_risk
+    proton_pump = pr_pu_col_prob*pr_pu_prob
+    nd_pref = ((1-antibiotic_prob)*(1-animal_acq)*(1-food_acq)*(1-travel_prob)*(1-proton_pump)*poiss_mgf(np.log((1-per_hosp)),hosp_lmbda))
     eqn_rhs = lambda y: y*(1+dem_prob-nd_pref*(1-house_trans+house_trans*np.exp(-house_lmbda*(1-y)))) - dem_prob
     return fsolve(eqn_rhs, y0)
 
