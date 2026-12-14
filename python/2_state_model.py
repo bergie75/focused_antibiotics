@@ -50,6 +50,10 @@ def matrix_t(y,antibiotic_probs, pars, print_mat=False):
     # we will assume this is handed in as a vector and let something else do the config unpacking
     _, norm_col_prob, risk_factors, dem_prob, house_lmbda, house_trans, food_acq, animal_acq, antibiotics_during_trip, travel_antibiotic_odds, per_travel, trips_lmbda, per_hosp, hosp_lmbda, pr_pu_prob, pr_pu_col_prob, pr_pu_risk = pars
 
+    if len(antibiotic_probs) == len(risk_factors) + 1:
+        antibiotics_during_trip = antibiotic_probs[-1]
+        antibiotic_probs = antibiotic_probs[:-1]
+
     # calculated values to be used in the transition matrix
     inverse_proton_pump_factor = (1-pr_pu_prob) + pr_pu_prob/pr_pu_risk  # for interaction between PPIs and antibiotics, expected value of 1/risk factor
     cum_anti_prob = 1-np.prod(1-norm_col_prob*np.array(antibiotic_probs)*np.array(risk_factors))*inverse_proton_pump_factor
@@ -159,7 +163,7 @@ def replace_ranges(x, lhs_sample):
     else:
         return y
 
-def run_sens_test(immutable_pars, run_name=None, num_samples=1000, mode="constant", dec_value=0.9, floor_frac=0.0, show_col=True):
+def run_sens_test(immutable_pars, run_name=None, num_samples=1000, mode="constant", dec_value=0.9, floor_frac=0.0, show_col=True, decay_travel=False):
     if run_name is None:
         datestring=str(dt.now())
         pieces = datestring.split(" ")
@@ -173,7 +177,7 @@ def run_sens_test(immutable_pars, run_name=None, num_samples=1000, mode="constan
     sample_outputs = []
     for i in range(0, num_samples):
         temp_pars = replace_ranges(immutable_pars, list(lhs_samples[i]))
-        sim_output,_ = run_simulation(temp_pars, plot_results=False, save_results=True, sub_folder=run_name, mode=mode, dec_value=dec_value, floor_frac=floor_frac)
+        sim_output,_ = run_simulation(temp_pars, plot_results=False, save_results=True, sub_folder=run_name, mode=mode, dec_value=dec_value, floor_frac=floor_frac, decay_travel=decay_travel)
         run_infections[i,:] = sim_output[-1,:]
         run_colonizations[i,:] = sim_output[1,:]
         sample_outputs.append(temp_pars)
@@ -330,13 +334,21 @@ def antibiotic_scenario(start_anti_fracs, num_years, mode="constant", dec_value=
         raise ValueError("Invalid mode, scenario not implemented")
 
 def infections(x, antibiotic_probs, risk_factors, infection_probs, col_to_inf_risk):
+    if len(antibiotic_probs) == len(risk_factors) + 1:
+        antibiotic_probs = antibiotic_probs[:-1]
     cum_anti_prob = 1-np.prod(1-np.array(antibiotic_probs)*np.array(risk_factors))
     mod_inf_probs = infection_probs*np.array([1,(1-cum_anti_prob)+col_to_inf_risk*cum_anti_prob])  # exposure to antibiotics doubles risk factor
     return np.dot(x, mod_inf_probs)
 
-def run_simulation(pars, plot_results=True, save_results=False, sub_folder=None, filename=None, mode="constant", dec_value=0.7, floor_frac=0.0, print_mat=False):
+def run_simulation(pars, plot_results=True, save_results=False, sub_folder=None, filename=None, mode="constant", dec_value=0.7, floor_frac=0.0, print_mat=False, decay_travel=False):
     x0 = np.array([1-pars[-2],pars[-2]])
-    start_anti_fracs = np.array(pars[-3])
+    if decay_travel:
+        full_anti_list = deepcopy(pars[-3])
+        full_anti_list.append(pars[8])
+        start_anti_fracs = np.array(full_anti_list)
+    else:
+        start_anti_fracs = np.array(pars[-3])
+    
     num_years = pars[-1]
     col_to_inf_risk = pars[0]
     #norm_col_prob = pars[1]
@@ -378,7 +390,7 @@ def run_simulation(pars, plot_results=True, save_results=False, sub_folder=None,
     
     return x, filename
 
-def equilibrium_simulation(pars, plot_results=True, save_results=False, sub_folder=None, filename=None, mode="constant", dec_value=0.7, floor_frac=0.0, print_mat=False):
+def equilibrium_simulation(pars, plot_results=True, save_results=False, sub_folder=None, filename=None, mode="constant", dec_value=0.7, floor_frac=0.0, print_mat=False, decay_travel=False):
     x0 = np.array(pars[-2])
     start_anti_fracs = np.array(pars[-3])
     num_years = pars[-1]
@@ -457,6 +469,7 @@ def fit_vars_sensitivity(
             mode=mode,
             dec_value=dec_value,
             floor_frac=floor_frac,
+            decay_travel=decay_travel,
         )
 
         simulation_results.append(
@@ -574,7 +587,6 @@ def compare_pathways(country_names):
 
         # calculated values to be used in the transition matrix
         inverse_proton_pump_factor = (1-pr_pu_prob) + pr_pu_prob/pr_pu_risk  # for interaction between PPIs and antibiotics, expected value of 1/risk factor
-        print(risk_factors)
         cum_anti_prob = 1-np.prod(1-norm_col_prob*np.array(antibiotic_probs)*np.array(risk_factors))*inverse_proton_pump_factor
         travel_anti_or = (1-antibiotics_during_trip) + antibiotics_during_trip*travel_antibiotic_odds
         mod_per_travel = np.array([travel_anti_or*p/((1-p)+travel_anti_or*p) for p in per_travel])
@@ -613,15 +625,16 @@ if __name__ == "__main__":
     dem_probs = pairs[:, 0]
     house_trans_values = pairs[:, 1]
 
-    fit_vars_sensitivity(cfg)
+    #fit_vars_sensitivity(cfg)
     #compare_pathways(["us", "france"])
 
     # x,_ = run_simulation(pars,sub_folder="default", save_results=False, plot_results=False, mode="linear", dec_value=0.01, floor_frac=0.2)
     # y,_ = equilibrium_simulation(pars,sub_folder="default", save_results=False, plot_results=False, mode="linear", dec_value=0.01, floor_frac=0.2)
     
     # x,_ = run_simulation(pars,sub_folder="default", save_results=False, plot_results=False, mode="constant")
-    # y,_ = run_simulation(pars,sub_folder="default", save_results=False, plot_results=False, mode="linear", dec_value=0.01, floor_frac=0.2)
-    # compare_two(x,y, col_labels=["Systemic abx use", "Focused abx use"], inf_labels=["Systemic abx use", "Focused abx use"])
+    x,_ = run_simulation(pars,sub_folder="default", save_results=False, plot_results=False, mode="linear", dec_value=0.01, floor_frac=0.2)
+    y,_ = run_simulation(pars,sub_folder="default", save_results=False, plot_results=False, mode="linear", dec_value=0.01, floor_frac=0.2, decay_travel=True)
+    compare_two(x,y, col_labels=["Systemic abx use", "Focused abx use"], inf_labels=["Systemic abx use", "Focused abx use"])
 
     # sens_par_file = os.path.join(os.getcwd(),"focused_antibiotics","parameters","2_state_sensitivity.yaml")
     # with open(sens_par_file, "r", encoding="utf-8") as f:
