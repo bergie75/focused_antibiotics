@@ -33,21 +33,24 @@ per_travel:
 trips_lmbda:
 - 0.117 # Mexico
 - 0.025 # C/S America
-- 0.041  # SE Asia
-- 0.041 # S Asia
+- 0.009  # SE Asia
+- 0.005 # S Asia
 - 0.018 # UK
 - 0.009 # Spain
-- 0.009 # Italy, Greece, Romania
+- 0.020 # Italy, Greece, Romania
 - 0.041 # Canada
-- 0.0 # Japan, S Korea
+- 0.013 # Japan, S Korea
 
 col_to_inf_risk: 2.0
-pr_pu_risk: 1.48
+#pr_pu_risk: 1.48
 pr_pu_prob: 0.086
+pr_pu_col_prob: 0.3
 house_lmbda: 1.54
-house_trans: 0.1
+house_trans: 0.2
 food_acq: 0.01
 animal_acq: 0.0071
 per_hosp: 0.03
 hosp_lmbda: 0.0643
+travel_antibiotic_odds: 2.4
+antibiotics_during_trip: 0.26
 num_years: 15

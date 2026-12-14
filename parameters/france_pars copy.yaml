@@ -1,0 +1,54 @@
+norm_col_prob: 0.3
+risk_factors:
+- 0.9
+- 1
+- 0.625
+- 0.425
+- 0.15
+start_anti_fracs:
+- 0.12 # floroquinolones
+- 0.04 # ceftriaxone/cefotaxime
+- 0.2 # penicillin
+- 0.02 # fosfomycin
+- 0.02 # nitrofurantoin
+dem_prob: 0.65
+start_col_dist: 0.1148
+infection_probs:
+- 0.0012
+- 0.065
+
+per_travel:
+- 0.15  # Mexico
+- 0.3  # C/S America
+- 0.45  # SE Asia
+- 0.67  # S Asia
+- 0.05 # UK
+- 0.075 # Spain
+- 0.175 # Italy, Greece, Romania
+- 0.01  # Canada
+- 0.03 # Japan, S Korea
+
+trips_lmbda:
+- 0.0003  # Mexico
+- 0.001  # C/S America
+- 0.014  # SE Asia
+- 0.009  # S Asia
+- 0.03 # UK
+- 0.094 # Spain
+- 0.083 # Italy, Greece, Romania
+- 0.007  # Canada
+- 0.004 # Japan, S Korea
+
+col_to_inf_risk: 2.0
+pr_pu_risk: 1
+pr_pu_prob: 0.298
+pr_pu_col_prob: 0.3
+house_lmbda: 1.14
+house_trans: 0.28
+food_acq: 0.01
+animal_acq: 0.0061
+per_hosp: 0.03
+hosp_lmbda: 0.15
+travel_antibiotic_odds: 2.4
+antibiotics_during_trip: 0.26
+num_years: 15
